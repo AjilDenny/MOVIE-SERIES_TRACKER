@@ -1,4 +1,5 @@
 "use client";
+import { ConnectWalletButton } from './ConnectWalletButton';
 
 import { useState } from "react";
 import { APP_NAME } from "~/lib/constants";
@@ -19,8 +20,12 @@ export function Header({ neynarUser }: HeaderProps) {
 
   return (
     <div className="relative">
+      {/* Connect Wallet Button - Top Right */}
+      <div className="absolute right-4 top-3 z-50">
+        <ConnectWalletButton />
+      </div>
       <div className="mb-1 py-2 px-3 bg-card text-card-foreground rounded-lg flex items-center justify-between border-[3px] border-double border-primary">
-        <div className="text-lg font-light">Welcome to {APP_NAME}!</div>
+        {/* Removed welcome text */}
         {context?.user && (
           <div
             className="cursor-pointer"

@@ -1,14 +1,8 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { MiniAppProvider } from "@neynar/react";
 
-const WagmiProvider = dynamic(
-  () => import("~/components/providers/WagmiProvider"),
-  {
-    ssr: false,
-  }
-);
+import { MiniAppProvider } from "@neynar/react";
+import WagmiProvider from "../components/providers/WagmiProvider";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
