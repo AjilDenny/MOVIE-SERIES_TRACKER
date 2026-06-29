@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import type { Movie } from '../../app/app';
 
 interface SearchBarProps {
   onSearch: (query: string) => void;
-  results?: any[];
-  onAddToWishlist?: (movie: any) => void;
-  wishlist?: any[];
+  results?: Movie[];
+  onAddToWishlist?: (movie: Movie) => void;
+  wishlist?: Movie[];
   liveSuggestions?: boolean;
 }
 

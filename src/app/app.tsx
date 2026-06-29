@@ -21,16 +21,15 @@ export type Movie = {
 };
 
 const LOCAL_STORAGE_KEY = 'movie_watchlist';
-const categories = ['All', 'Action', 'Drama', 'Comedy', 'Sci-fi', 'Movie', 'Series', 'Other'];
+const titleMatches = (item: Movie, search: string) =>
+  !search || item.Title.toLowerCase().includes(search.toLowerCase());
+
+const typeToCategory = (type?: string) => {
+  if (!type) return 'Other';
+  return type.charAt(0).toUpperCase() + type.slice(1).toLowerCase();
+};
 
 function App() {
-  // Upvotes state: { [imdbID]: number }
-  const [reviewUpvotes, setReviewUpvotes] = useState<{ [imdbID: string]: number }>({});
-
-  // Demo: upvote handler (no backend, just local state)
-  function handleUpvote(imdbID: string) {
-    setReviewUpvotes((prev: { [imdbID: string]: number }) => ({ ...prev, [imdbID]: (prev[imdbID] || 0) + 1 }));
-  }
   function addToWatchlist(movie: Movie) {
     if (watchlist.find((m: Movie) => m.imdbID === movie.imdbID)) return;
     setWatchlist([
@@ -40,7 +39,7 @@ function App() {
         status: 'To Watch',
         rating: null,
         review: '',
-        category: movie.Type ? movie.Type.charAt(0).toUpperCase() + movie.Type.slice(1) : 'Other',
+        category: typeToCategory(movie.Type),
       },
     ]);
   }
@@ -70,35 +69,58 @@ function App() {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(watchlist));
   }, [watchlist]);
 
-  async function searchMovies(query: string) {
+  function searchMovies(query: string) {
     if (!query) {
       setMovies([]);
       return;
     }
     // Debounce API calls
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
-    searchTimeout.current = setTimeout(async () => {
-      const res = await fetch(
-        `https://www.omdbapi.com/?apikey=24bc99a9&s=${encodeURIComponent(query)}`
-      );
-      const data = await res.json();
-      if (data.Search) {
-        setMovies(data.Search);
-      } else {
-        setMovies([]);
-      }
+    searchTimeout.current = setTimeout(() => {
+      fetch(`https://www.omdbapi.com/?apikey=24bc99a9&s=${encodeURIComponent(query)}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.Search) {
+            setMovies(data.Search);
+          } else {
+            setMovies([]);
+          }
+        })
+        .catch((error) => {
+          console.error('Movie search failed:', error);
+          setMovies([]);
+        });
     }, 400);
   }
 
+  useEffect(() => {
+    return () => {
+      if (searchTimeout.current) clearTimeout(searchTimeout.current);
+    };
+  }, []);
+
   // Fetch all movies for a default keyword (e.g., 'Avengers') on mount
   useEffect(() => {
+    let isMounted = true;
+
     async function fetchAll() {
-      const res = await fetch(`https://www.omdbapi.com/?apikey=24bc99a9&s=Batman`);
-      const data = await res.json();
-      if (data.Search) setAllMovies(data.Search);
-      else setAllMovies([]);
+      try {
+        const res = await fetch(`https://www.omdbapi.com/?apikey=24bc99a9&s=Batman`);
+        const data = await res.json();
+        if (!isMounted) return;
+        if (data.Search) setAllMovies(data.Search);
+        else setAllMovies([]);
+      } catch (error) {
+        console.error('Default movie fetch failed:', error);
+        if (isMounted) setAllMovies([]);
+      }
     }
+
     fetchAll();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   function addToTopRated(movie: Movie) {
@@ -110,7 +132,7 @@ function App() {
         status: 'Watched',
         rating: 5,
         review: '',
-        category: movie.Type ? movie.Type.charAt(0).toUpperCase() + movie.Type.slice(1) : 'Other',
+        category: typeToCategory(movie.Type),
       },
     ]);
   }
@@ -124,7 +146,7 @@ function App() {
         status: 'Watched',
         rating: null,
         review: '',
-        category: movie.Type ? movie.Type.charAt(0).toUpperCase() + movie.Type.slice(1) : 'Other',
+        category: typeToCategory(movie.Type),
       },
     ]);
   }
@@ -145,19 +167,9 @@ function App() {
         filters.category === 'All' || item.category === filters.category;
       const statusMatch =
         filters.status === 'All' || item.status === filters.status;
-      const searchMatch =
-        !filters.search ||
-        item.Title.toLowerCase().includes(filters.search.toLowerCase());
+      const searchMatch = titleMatches(item, filters.search);
       return categoryMatch && statusMatch && searchMatch;
     });
-  }
-
-  function getTopRated() {
-    return watchlist
-      .filter((i: Movie) => i.rating)
-      .sort((a: Movie, b: Movie) => (b.rating || 0) - (a.rating || 0))
-      .slice(0, 5)
-      .map((i: Movie) => ({ Title: i.Title, imdbID: i.imdbID, rating: i.rating! }));
   }
 
   const totalMovies = watchlist.length;
@@ -168,24 +180,20 @@ function App() {
     : 'N/A';
 
   // Filtered lists
-  const watchedList = watchlist.filter((item: Movie) => item.status === 'Watched' && (filters.category === 'All' || item.category === filters.category));
-  const notWatchedList = watchlist.filter((item: Movie) => item.status === 'To Watch' && (filters.category === 'All' || item.category === filters.category));
-  const topRatedList = getTopRated();
+  const filteredWatchlist = getFilteredWatchlist();
+  const notWatchedList = filteredWatchlist.filter((item: Movie) => item.status === 'To Watch');
+  const filteredTopRatedList = filteredWatchlist
+    .filter((item: Movie) => item.rating)
+    .sort((a: Movie, b: Movie) => (b.rating || 0) - (a.rating || 0))
+    .slice(0, 5);
 
   // Filter allMovies by selected category (must be after allMovies and filters are defined)
-  const filteredAllMovies = filters.category === 'All'
-    ? allMovies
-    : allMovies.filter((movie: Movie) => {
-        // OMDb API returns Type as 'movie', 'series', etc. Map to category filter.
-        const type = movie.Type ? movie.Type.toLowerCase() : '';
-        const filterCat = filters.category.toLowerCase();
-        if (filterCat === 'movie' || filterCat === 'series') {
-          return type === filterCat;
-        }
-        // For other categories, match as before
-        const cat = movie.Type ? movie.Type.charAt(0).toUpperCase() + movie.Type.slice(1) : 'Other';
-        return cat === filters.category;
-      });
+  const filteredAllMovies = allMovies.filter((movie: Movie) => {
+    const categoryMatch =
+      filters.category === 'All' || typeToCategory(movie.Type) === filters.category;
+    const searchMatch = titleMatches(movie, filters.search);
+    return categoryMatch && searchMatch;
+  });
 
   return (
     <>
@@ -195,6 +203,7 @@ function App() {
       `}</style>
       <div className="flex flex-col min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-gray-100 font-[Poppins]">
         <header className="w-full py-8 bg-gradient-to-r from-indigo-900 via-purple-900 to-gray-900 text-center shadow-lg drop-shadow-lg border-b border-gray-800 relative z-10">
+          <Header />
           <div className="flex flex-col items-center justify-center">
             <span className="text-5xl md:text-6xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-pink-400 to-yellow-300 animate-pulse drop-shadow-lg">
               <span className="mr-2">🎬</span>Movie/Series Review
@@ -202,20 +211,22 @@ function App() {
             <span className="mt-2 text-lg md:text-xl font-semibold text-indigo-200 tracking-wider drop-shadow">Discover, Rate & Track Your Favorites</span>
           </div>
         </header>
-        <Header />
-        <div className="flex flex-1">
+        <div className="flex flex-1 flex-col lg:flex-row">
           <Sidebar
             filters={filters}
             setFilters={setFilters}
             stats={{ totalMovies, watchedCount, avgRating }}
-            topRated={topRatedList}
+            topRated={filteredTopRatedList.map((movie) => ({
+              Title: movie.Title,
+              imdbID: movie.imdbID,
+              rating: movie.rating || 0,
+            }))}
           />
-          <main className="flex-1 p-8 space-y-12">
+          <main className="flex-1 p-4 md:p-8 space-y-8 md:space-y-12">
             <div className="bg-gray-800 rounded-xl shadow-lg p-6 mb-8">
               <SearchBar
                 onSearch={searchMovies}
-                results={movies}
-                onAddToWishlist={addToTopRated}
+                onAddToWishlist={addToWatchlist}
                 wishlist={watchlist}
                 liveSuggestions
               />
@@ -224,20 +235,32 @@ function App() {
                 <div className="mt-8">
                   <h2 className="text-xl font-bold mb-4 text-blue-300">Search Results</h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {movies.map((movie: Movie) => (
-                      <MovieCard
-                        key={movie.imdbID + '-search'}
-                        movie={movie}
-                        inWatchlist={false}
-                        onAddToWatchlist={() => addToWatchlist(movie)}
-                        onAddToTopRated={() => addToTopRated(movie)}
-                        onAddToWatched={() => addToWatched(movie)}
-                      />
-                    ))}
+                    {movies.map((movie: Movie) => {
+                      const inWatchlist = watchlist.some((m) => m.imdbID === movie.imdbID);
+                      return (
+                        <MovieCard
+                          key={movie.imdbID + '-search'}
+                          movie={movie}
+                          inWatchlist={inWatchlist}
+                          onAddToWatchlist={() => addToWatchlist(movie)}
+                          onAddToTopRated={() => addToTopRated(movie)}
+                          onAddToWatched={() => addToWatched(movie)}
+                        />
+                      );
+                    })}
                   </div>
                 </div>
               )}
             </div>
+
+            {/* Wishlist Section */}
+            <section className="bg-gray-850 rounded-xl shadow-lg p-6">
+              <Watchlist
+                items={filteredWatchlist}
+                onUpdate={updateItem}
+                onRemove={removeFromWatchlist}
+              />
+            </section>
 
             {/* All Movies Section */}
             <section className="bg-gray-850 rounded-xl shadow-lg p-6">
@@ -288,31 +311,19 @@ function App() {
             {/* Top Rated Movies */}
             <section className="bg-gray-850 rounded-xl shadow-lg p-6">
               <h2 className="text-2xl font-bold mb-4 text-pink-300">Top Rated Movies</h2>
-              {topRatedList.length === 0 ? (
+              {filteredTopRatedList.length === 0 ? (
                 <div className="text-gray-400">No top rated movies yet.</div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {topRatedList.map((movie) => {
-                    const fullMovie = watchlist.find(m => m.imdbID === movie.imdbID);
-                    // If not in watchlist, show as from allMovies
-                    const displayMovie = fullMovie || allMovies.find(m => m.imdbID === movie.imdbID);
-                    if (!displayMovie) return null;
-                    const inList = !!fullMovie;
+                  {filteredTopRatedList.map((movie) => {
                     return (
                       <div key={movie.imdbID + '-toprated'} className="relative bg-gray-900 rounded-lg shadow p-4 border border-gray-800 hover:border-pink-500 transition-all">
                         <MovieCard
-                          movie={displayMovie}
-                          inWatchlist={inList}
-                          onAddToWatchlist={() => addToWatchlist(displayMovie)}
-                          onAddToTopRated={() => addToTopRated(displayMovie)}
-                          onAddToWatched={() => addToWatched(displayMovie)}
+                          movie={movie}
+                          inWatchlist={true}
+                          onRemove={() => removeFromWatchlist(movie.imdbID)}
+                          onUpdateRating={(rating) => updateItem(movie.imdbID, { rating })}
                         />
-                        {!inList && (
-                          <div className="flex gap-2 mt-2">
-                            <button onClick={() => addToTopRated(displayMovie)} className="px-2 py-1 bg-pink-600 hover:bg-pink-700 text-white rounded text-xs transition">Add to Top Rated Movies</button>
-                            <button onClick={() => addToWatched(displayMovie)} className="px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs transition">Mark as Watched</button>
-                          </div>
-                        )}
                       </div>
                     );
                   })}

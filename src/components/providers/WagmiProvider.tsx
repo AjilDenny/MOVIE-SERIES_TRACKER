@@ -33,8 +33,12 @@ function useCoinbaseWalletAutoConnect() {
 
   useEffect(() => {
     // Auto-connect if in Coinbase Wallet and not already connected
-    if (isCoinbaseWallet && !isConnected) {
-      connect({ connector: connectors[1] }); // Coinbase Wallet connector
+    const coinbaseConnector = connectors.find((connector) => connector.id === 'coinbaseWalletSDK');
+    if (isCoinbaseWallet && !isConnected && coinbaseConnector) {
+      connect(
+        { connector: coinbaseConnector },
+        { onError: (error) => console.warn('Coinbase Wallet auto-connect failed:', error) }
+      );
     }
   }, [isCoinbaseWallet, isConnected, connect, connectors]);
 

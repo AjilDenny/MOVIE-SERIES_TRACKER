@@ -22,7 +22,13 @@ export function ConnectWalletButton() {
   return (
     <div className="flex flex-col items-end gap-2">
       <Button
-        onClick={() => metaMaskConnector && connect({ connector: metaMaskConnector, chainId: 84532 })}
+        onClick={() =>
+          metaMaskConnector &&
+          connect(
+            { connector: metaMaskConnector },
+            { onError: (connectError) => console.warn('MetaMask connection failed:', connectError) }
+          )
+        }
         isLoading={status === 'pending'}
         className="flex items-center gap-3 bg-gradient-to-r from-indigo-700 via-purple-600 to-pink-500 hover:from-indigo-800 hover:to-pink-600 py-3 px-8 rounded-2xl text-lg font-bold shadow-lg border-2 border-indigo-300 transition-all duration-200"
         disabled={!metaMaskConnector || !metaMaskConnector.ready}

@@ -2,7 +2,6 @@
 import { ConnectWalletButton } from './ConnectWalletButton';
 
 import { useState } from "react";
-import { APP_NAME } from "~/lib/constants";
 import sdk from "@farcaster/frame-sdk";
 import { useMiniApp } from "@neynar/react";
 
@@ -19,35 +18,33 @@ export function Header({ neynarUser }: HeaderProps) {
   const [hasClickedPfp, setHasClickedPfp] = useState(false);
 
   return (
-    <div className="relative">
+    <div className="absolute right-3 top-3 z-50 flex items-center gap-3 sm:right-6">
       {/* Connect Wallet Button - Top Right */}
-      <div className="absolute right-4 top-3 z-50">
+      <div className="shrink-0">
         <ConnectWalletButton />
       </div>
-      <div className="mb-1 py-2 px-3 bg-card text-card-foreground rounded-lg flex items-center justify-between border-[3px] border-double border-primary">
-        {/* Removed welcome text */}
-        {context?.user && (
-          <div
-            className="cursor-pointer"
-            onClick={() => {
-              setIsUserDropdownOpen(!isUserDropdownOpen);
-              setHasClickedPfp(true);
-            }}
-          >
-            {context.user.pfpUrl && (
-              <img
-                src={context.user.pfpUrl}
-                alt="Profile"
-                className="w-10 h-10 rounded-full border-2 border-primary"
-              />
-            )}
-          </div>
-        )}
-      </div>
+      {context?.user && (
+        <button
+          className="cursor-pointer rounded-full"
+          onClick={() => {
+            setIsUserDropdownOpen(!isUserDropdownOpen);
+            setHasClickedPfp(true);
+          }}
+          aria-label="Open profile menu"
+        >
+          {context.user.pfpUrl && (
+            <img
+              src={context.user.pfpUrl}
+              alt="Profile"
+              className="w-10 h-10 rounded-full border-2 border-primary"
+            />
+          )}
+        </button>
+      )}
       {context?.user && (
         <>
           {!hasClickedPfp && (
-            <div className="absolute right-0 -bottom-6 text-xs text-primary flex items-center justify-end gap-1 pr-2">
+            <div className="absolute right-0 top-full mt-1 text-xs text-primary flex items-center justify-end gap-1 pr-2">
               <span className="text-[10px]">↑</span> Click PFP!{" "}
               <span className="text-[10px]">↑</span>
             </div>
@@ -59,9 +56,11 @@ export function Header({ neynarUser }: HeaderProps) {
                 <div className="text-right">
                   <h3
                     className="font-bold text-sm hover:underline cursor-pointer inline-block text-foreground"
-                    onClick={() =>
-                      sdk.actions.viewProfile({ fid: context.user.fid })
-                    }
+                    onClick={() => {
+                      sdk.actions
+                        .viewProfile({ fid: context.user.fid })
+                        .catch((error) => console.warn('View profile failed:', error));
+                    }}
                   >
                     {context.user.displayName || context.user.username}
                   </h3>

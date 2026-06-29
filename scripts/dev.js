@@ -128,13 +128,12 @@ async function startDev() {
   }
   
   // Start next dev with appropriate configuration
-  const nextBin = path.normalize(path.join(projectRoot, 'node_modules', '.bin', 'next'));
+  const nextBin = path.normalize(path.join(projectRoot, 'node_modules', 'next', 'dist', 'bin', 'next'));
 
-  nextDev = spawn(nextBin, ['dev'], {
+  nextDev = spawn(process.execPath, [nextBin, 'dev'], {
     stdio: 'inherit',
     env: { ...process.env, NEXT_PUBLIC_URL: frameUrl, NEXTAUTH_URL: frameUrl },
-    cwd: projectRoot,
-    shell: process.platform === 'win32' // Add shell option for Windows
+    cwd: projectRoot
   });
 
   // Handle cleanup

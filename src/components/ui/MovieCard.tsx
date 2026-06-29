@@ -25,7 +25,7 @@ const MovieCard: React.FC<MovieCardProps> = ({ movie, inWatchlist, onAddToWatchl
       {/* Review and upvote section */}
       {review && (
         <div className="w-full mb-2 p-2 bg-gray-800 rounded-lg flex flex-col items-center">
-          <div className="text-sm text-gray-200 italic mb-1">"{review}"</div>
+          <div className="text-sm text-gray-200 italic mb-1">&quot;{review}&quot;</div>
           <div className="flex items-center gap-2">
             <button onClick={onUpvote} className="px-2 py-1 rounded bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold flex items-center gap-1">
               👍 Upvote
